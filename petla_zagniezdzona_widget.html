@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pętla zagnieżdżona – interaktywny symulator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #ffffff;
+    --bg-2: #f7f7f5;
+    --bg-3: #f0efea;
+    --text: #1a1a18;
+    --text-2: #5f5e5a;
+    --text-3: #888780;
+    --border: rgba(0,0,0,0.10);
+    --border-2: rgba(0,0,0,0.18);
+    --radius-md: 8px;
+    --radius-lg: 12px;
+    --blue: #185FA5;
+    --blue-bg: #e6f1fb;
+    --blue-text: #0C447C;
+    --green: #3B6D11;
+    --green-bg: #eaf3de;
+    --green-text: #27500A;
+    --red: #993C1D;
+    --red-bg: #faece7;
+    --red-text: #712B13;
+    --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+    --font-mono: 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c;
+      --bg-2: #2a2a27;
+      --bg-3: #323230;
+      --text: #f0efea;
+      --text-2: #b4b2a9;
+      --text-3: #888780;
+      --border: rgba(255,255,255,0.10);
+      --border-2: rgba(255,255,255,0.18);
+      --blue: #85B7EB;
+      --blue-bg: #042C53;
+      --blue-text: #B5D4F4;
+      --green: #97C459;
+      --green-bg: #173404;
+      --green-text: #C0DD97;
+      --red: #F09595;
+      --red-bg: #4A1B0C;
+      --red-text: #F5C4B3;
+    }
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+    padding: 1.25rem;
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  /* Header */
+  .widget-header {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .widget-header h1 {
+    font-size: 17px;
+    font-weight: 500;
+    margin-bottom: 2px;
+  }
+  .widget-header p {
+    font-size: 12px;
+    color: var(--text-3);
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 0;
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    margin-bottom: 1.25rem;
+  }
+  .tab {
+    flex: 1;
+    padding: 9px 6px;
+    font-size: 12px;
+    font-family: var(--font);
+    background: var(--bg-2);
+    border: none;
+    cursor: pointer;
+    color: var(--text-2);
+    border-right: 0.5px solid var(--border);
+    transition: background 0.12s, color 0.12s;
+  }
+  .tab:last-child { border-right: none; }
+  .tab.active {
+    background: var(--bg);
+    color: var(--text);
+    font-weight: 500;
+  }
+  .tab:hover:not(.active) { background: var(--bg-3); }
+
+  /* Panels */
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Card */
+  .card {
+    background: var(--bg);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 1.15rem 1.25rem;
+    margin-bottom: 1rem;
+  }
+
+  /* Form row */
+  .form-row {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    margin-bottom: 1rem;
+  }
+  .field label {
+    display: block;
+    font-size: 11px;
+    color: var(--text-2);
+    margin-bottom: 4px;
+  }
+  .field input[type="number"] {
+    width: 76px;
+    padding: 7px 10px;
+    font-size: 15px;
+    font-weight: 500;
+    font-family: var(--font);
+    border: 0.5px solid var(--border-2);
+    border-radius: var(--radius-md);
+    background: var(--bg-2);
+    color: var(--text);
+    outline: none;
+  }
+  .field input[type="number"]:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(24,95,165,0.15);
+  }
+
+  /* Buttons */
+  .btn {
+    padding: 8px 16px;
+    font-size: 13px;
+    font-family: var(--font);
+    border: 0.5px solid var(--border-2);
+    border-radius: var(--radius-md);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s, transform 0.08s;
+  }
+  .btn:hover { background: var(--bg-2); }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary {
+    background: var(--blue);
+    color: var(--blue-bg);
+    border-color: var(--blue);
+  }
+  .btn-primary:hover { opacity: 0.9; }
+  .btn-sm { padding: 5px 11px; font-size: 12px; }
+  .btn:disabled { opacity: 0.4; cursor: default; transform: none; }
+
+  /* Code block */
+  .code-block {
+    background: var(--bg-2);
+    border: 0.5px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.9rem 1.1rem;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 2;
+    margin-bottom: 1rem;
+  }
+  .hl-ext { color: var(--blue); font-weight: 600; }
+  .hl-int { color: var(--green); font-weight: 600; }
+  .hl-body { color: var(--red); }
+  .code-comment { font-size: 11px; color: var(--text-3); font-family: var(--font); margin-left: 6px; }
+
+  /* Stat row */
+  .stat-row {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 1rem;
+  }
+  .stat {
+    flex: 1;
+    background: var(--bg-2);
+    border-radius: var(--radius-md);
+    padding: 0.7rem 0.75rem;
+    text-align: center;
+  }
+  .stat-val { font-size: 22px; font-weight: 500; line-height: 1.2; }
+  .stat-lbl { font-size: 10px; color: var(--text-3); margin-top: 2px; }
+  .stat-ext .stat-val { color: var(--blue); }
+  .stat-int .stat-val { color: var(--green); }
+  .stat-tot .stat-val { color: var(--red); }
+
+  /* Info bar */
+  .info-bar {
+    font-size: 12px;
+    color: var(--text-2);
+    padding: 7px 10px;
+    background: var(--bg-2);
+    border-radius: var(--radius-md);
+    margin-bottom: 0.75rem;
+  }
+
+  /* Table */
+  .tbl-wrap { overflow-x: auto; }
+  table.trace {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  table.trace th {
+    background: var(--bg-2);
+    padding: 7px 10px;
+    text-align: center;
+    font-weight: 500;
+    border: 0.5px solid var(--border);
+    color: var(--text-2);
+    font-size: 11px;
+  }
+  table.trace td {
+    padding: 6px 10px;
+    text-align: center;
+    border: 0.5px solid var(--border);
+  }
+  .row-new { background: rgba(24,95,165,0.06); }
+  .row-cur { background: rgba(59,109,17,0.11); font-weight: 500; }
+
+  /* Messages */
+  .msg {
+    font-size: 13px;
+    padding: 9px 12px;
+    border-radius: var(--radius-md);
+    margin-top: 0.75rem;
+    display: none;
+  }
+  .msg.show { display: block; }
+  .msg-ok { background: var(--green-bg); color: var(--green-text); border: 0.5px solid rgba(59,109,17,0.25); }
+  .msg-err { background: var(--red-bg); color: var(--red-text); border: 0.5px solid rgba(153,60,29,0.25); }
+  .msg-info { background: var(--blue-bg); color: var(--blue-text); border: 0.5px solid rgba(24,95,165,0.25); }
+
+  /* Table controls */
+  .tbl-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 0.5rem;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tbl-label { font-size: 11px; color: var(--text-3); }
+  .btn-group { display: flex; gap: 6px; }
+
+  /* Fill inputs */
+  table.trace td input.fill-inp {
+    width: 50px;
+    padding: 4px 6px;
+    font-size: 13px;
+    font-family: var(--font);
+    border: 0.5px solid var(--border-2);
+    border-radius: 5px;
+    background: var(--bg);
+    color: var(--text);
+    text-align: center;
+    outline: none;
+  }
+  table.trace td input.fill-inp:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 2px rgba(24,95,165,0.15);
+  }
+  table.trace td input.fill-inp.ok {
+    border-color: var(--green);
+    background: var(--green-bg);
+    color: var(--green-text);
+  }
+  table.trace td input.fill-inp.err {
+    border-color: var(--red);
+    background: var(--red-bg);
+    color: var(--red-text);
+  }
+
+  /* Score */
+  .score { font-size: 12px; font-weight: 500; color: var(--text-2); }
+
+  /* Guess panel */
+  .progress { font-size: 11px; color: var(--text-3); margin-bottom: 0.5rem; }
+  .guess-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0.9rem 0;
+  }
+  .guess-row input[type="number"] {
+    width: 88px;
+    font-size: 18px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    border: 0.5px solid var(--border-2);
+    border-radius: var(--radius-md);
+    background: var(--bg-2);
+    color: var(--text);
+    text-align: center;
+    outline: none;
+  }
+  .guess-row input[type="number"]:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px rgba(24,95,165,0.15);
+  }
+
+  .result-block { margin-top: 1rem; }
+  .sep { height: 0.5px; background: var(--border); margin: 0.9rem 0; }
+  .big-ans { font-size: 26px; font-weight: 500; margin-bottom: 4px; color: var(--blue); }
+  .expl-text { font-size: 13px; color: var(--text-2); line-height: 1.6; }
+  .nav-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.9rem;
+  }
+  .streak { font-size: 12px; color: var(--text-3); }
+
+  .done-block { margin-top: 1rem; }
+  .done-title { font-size: 17px; font-weight: 500; margin-bottom: 0.4rem; }
+  .done-sub { font-size: 13px; color: var(--text-2); margin-bottom: 1rem; line-height: 1.6; }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.75rem;
+    font-size: 11px;
+    color: var(--text-2);
+  }
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 10px; height: 10px; border-radius: 3px; }
+  .dot-blue { background: rgba(24,95,165,0.15); border: 1px solid rgba(24,95,165,0.3); }
+  .dot-green { background: rgba(59,109,17,0.2); border: 1px solid rgba(59,109,17,0.35); }
+
+  /* Footer */
+  .widget-footer {
+    margin-top: 1.25rem;
+    padding-top: 0.75rem;
+    border-top: 0.5px solid var(--border);
+    font-size: 11px;
+    color: var(--text-3);
+    text-align: center;
+  }
+  .widget-footer a { color: var(--blue); text-decoration: none; }
+  .widget-footer a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="widget-header">
+  <h1>Pętla zagnieżdżona — interaktywny symulator</h1>
+  <p>Lekcja: Klasa 6 · Moduł I · informatykawszkole.pl</p>
+</div>
+
+<div class="tabs" role="tablist">
+  <button class="tab active" role="tab" aria-selected="true" onclick="switchTab(0)">1. Symulator krok po kroku</button>
+  <button class="tab" role="tab" aria-selected="false" onclick="switchTab(1)">2. Wypełnij tabelę</button>
+  <button class="tab" role="tab" aria-selected="false" onclick="switchTab(2)">3. Zgadnij wynik</button>
+</div>
+
+<!-- ==================== PANEL 1 ==================== -->
+<div class="panel active" id="panel0">
+  <div class="card">
+    <div class="form-row">
+      <div class="field">
+        <label for="s-ext">Pętla zewnętrzna (X powtórzeń)</label>
+        <input type="number" id="s-ext" min="1" max="8" value="3">
+      </div>
+      <div class="field">
+        <label for="s-int">Pętla wewnętrzna (Y powtórzeń)</label>
+        <input type="number" id="s-int" min="1" max="8" value="4">
+      </div>
+      <button class="btn btn-primary" onclick="simInit()">▶ Start</button>
+    </div>
+
+    <div class="code-block" id="sim-code">
+      <span class="hl-ext">powtórz <span id="sc-ext">3</span> razy:</span><span class="code-comment">← zewnętrzna</span><br>
+      &nbsp;&nbsp;<span class="hl-int">powtórz <span id="sc-int">4</span> razy:</span><span class="code-comment">← wewnętrzna</span><br>
+      &nbsp;&nbsp;&nbsp;&nbsp;<span class="hl-body">zmień licznik o 1</span>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat stat-ext">
+        <div class="stat-val" id="s-ei">—</div>
+        <div class="stat-lbl">obrót zewnętrznej</div>
+      </div>
+      <div class="stat stat-int">
+        <div class="stat-val" id="s-ii">—</div>
+        <div class="stat-lbl">obrót wewnętrznej</div>
+      </div>
+      <div class="stat stat-tot">
+        <div class="stat-val" id="s-cnt">0</div>
+        <div class="stat-lbl">licznik łącznie</div>
+      </div>
+    </div>
+
+    <div class="info-bar" id="sim-info">Ustaw liczby i kliknij Start, aby obserwować działanie pętli krok po kroku.</div>
+  </div>
+
+  <div id="sim-table-wrap" style="display:none">
+    <div class="legend">
+      <div class="legend-item"><div class="dot dot-blue"></div> nowy obrót zewnętrznej</div>
+      <div class="legend-item"><div class="dot dot-green"></div> aktualny krok</div>
+    </div>
+    <div class="tbl-header">
+      <span class="tbl-label">Tabela śledzenia</span>
+      <div class="btn-group">
+        <button class="btn btn-sm" id="btn-step" onclick="simStep()">→ Następny krok</button>
+        <button class="btn btn-sm" id="btn-all" onclick="simAll()">Pokaż wszystko</button>
+        <button class="btn btn-sm" onclick="simReset()" title="Resetuj">↺</button>
+      </div>
+    </div>
+    <div class="tbl-wrap">
+      <table class="trace" role="grid">
+        <thead>
+          <tr>
+            <th>Zewnętrzna (i)</th>
+            <th>Wewnętrzna (j)</th>
+            <th>Akcja</th>
+          </tr>
+        </thead>
+        <tbody id="sim-tbody"></tbody>
+      </table>
+    </div>
+    <div class="msg msg-ok" id="sim-done"></div>
+  </div>
+</div>
+
+<!-- ==================== PANEL 2 ==================== -->
+<div class="panel" id="panel1">
+  <div class="card">
+    <div style="font-size:13px;color:var(--text-2);margin-bottom:0.75rem">
+      Wpisz poprawne wartości w każdej komórce tabeli. Kliknij komórkę i wpisz liczbę, potem sprawdź odpowiedzi.
+    </div>
+    <div class="code-block" id="fill-code"></div>
+    <div class="tbl-wrap">
+      <table class="trace" id="fill-table">
+        <thead>
+          <tr>
+            <th>Zewnętrzna (i)</th>
+            <th>Wewnętrzna (j)</th>
+          </tr>
+        </thead>
+        <tbody id="fill-tbody"></tbody>
+      </table>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:0.9rem;flex-wrap:wrap">
+      <button class="btn btn-primary btn-sm" onclick="fillCheck()">✓ Sprawdź odpowiedzi</button>
+      <button class="btn btn-sm" onclick="fillNew()">↺ Nowe zadanie</button>
+      <span class="score" id="fill-score"></span>
+    </div>
+    <div class="msg" id="fill-msg"></div>
+  </div>
+</div>
+
+<!-- ==================== PANEL 3 ==================== -->
+<div class="panel" id="panel2">
+  <div class="card">
+    <div class="progress" id="g-progress">Pytanie 1 z 6</div>
+    <div style="font-size:13px;color:var(--text-2);margin-bottom:0.5rem">
+      Przeanalizuj pętle i podaj ile razy wykona się polecenie wewnątrz.
+    </div>
+    <div class="code-block" id="g-code"></div>
+    <div class="guess-row">
+      <input type="number" id="g-input" min="0" placeholder="?" onkeydown="if(event.key==='Enter')guessCheck()">
+      <button class="btn btn-primary" onclick="guessCheck()">Sprawdź</button>
+    </div>
+    <div class="msg" id="g-msg"></div>
+
+    <div class="result-block" id="g-expl" style="display:none">
+      <div class="sep"></div>
+      <div class="big-ans" id="g-result"></div>
+      <div class="expl-text" id="g-expl-text"></div>
+      <div class="nav-row">
+        <span class="streak" id="g-streak"></span>
+        <button class="btn btn-sm btn-primary" onclick="guessNext()">Następne →</button>
+      </div>
+    </div>
+
+    <div class="done-block" id="g-done" style="display:none">
+      <div class="sep"></div>
+      <div class="done-title">Koniec serii!</div>
+      <div class="done-sub" id="g-final"></div>
+      <button class="btn btn-primary btn-sm" onclick="guessStart()">↺ Zagraj jeszcze raz</button>
+    </div>
+  </div>
+</div>
+
+<div class="widget-footer">
+  Narzędzie edukacyjne · <a href="https://informatykawszkole.pl" target="_blank" rel="noopener">informatykawszkole.pl</a>
+</div>
+
+<script>
+/* ===== TABS ===== */
+function switchTab(i) {
+  document.querySelectorAll('.tab').forEach(function(t, j) {
+    t.classList.toggle('active', i === j);
+    t.setAttribute('aria-selected', String(i === j));
+  });
+  document.querySelectorAll('.panel').forEach(function(p, j) {
+    p.classList.toggle('active', i === j);
+  });
+}
+
+/* ===== PANEL 1: SYMULATOR ===== */
+var sim = { ext: 3, int: 4, ei: 0, ii: 0, cnt: 0, done: false, started: false };
+
+function simInit() {
+  var ext = Math.min(8, Math.max(1, parseInt(document.getElementById('s-ext').value) || 3));
+  var int = Math.min(8, Math.max(1, parseInt(document.getElementById('s-int').value) || 4));
+  document.getElementById('sc-ext').textContent = ext;
+  document.getElementById('sc-int').textContent = int;
+  sim = { ext: ext, int: int, ei: 0, ii: 0, cnt: 0, done: false, started: false };
+  document.getElementById('sim-tbody').innerHTML = '';
+  document.getElementById('s-ei').textContent = '—';
+  document.getElementById('s-ii').textContent = '—';
+  document.getElementById('s-cnt').textContent = '0';
+  var done = document.getElementById('sim-done');
+  done.classList.remove('show');
+  document.getElementById('sim-table-wrap').style.display = 'block';
+  document.getElementById('btn-step').disabled = false;
+  document.getElementById('btn-all').disabled = false;
+  document.getElementById('sim-info').textContent =
+    'Klikaj „Następny krok" — obserwuj jak wypełnia się tabela śledzenia.';
+}
+
+function simStep() {
+  if (sim.done) return;
+  if (!sim.started) {
+    sim.ei = 1; sim.ii = 1; sim.started = true;
+  } else {
+    sim.ii++;
+    if (sim.ii > sim.int) { sim.ii = 1; sim.ei++; }
+  }
+  if (sim.ei > sim.ext) { simFinish(); return; }
+  sim.cnt++;
+
+  var tbody = document.getElementById('sim-tbody');
+  tbody.querySelectorAll('.row-cur').forEach(function(r) { r.classList.remove('row-cur'); });
+  var isNew = sim.ii === 1;
+  var tr = document.createElement('tr');
+  tr.className = 'row-cur' + (isNew ? ' row-new' : '');
+  tr.innerHTML =
+    '<td>' + sim.ei + '</td>' +
+    '<td>' + sim.ii + '</td>' +
+    '<td style="color:var(--red);font-weight:500">+1 → licznik = ' + sim.cnt + '</td>';
+  tbody.appendChild(tr);
+  tr.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+  document.getElementById('s-ei').textContent = sim.ei;
+  document.getElementById('s-ii').textContent = sim.ii;
+  document.getElementById('s-cnt').textContent = sim.cnt;
+  document.getElementById('sim-info').textContent =
+    'Zewnętrzna: obrót ' + sim.ei + '/' + sim.ext +
+    ' | Wewnętrzna: obrót ' + sim.ii + '/' + sim.int;
+}
+
+function simAll() {
+  var safety = 0;
+  while (!sim.done && safety++ < 1000) simStep();
+}
+
+function simFinish() {
+  sim.done = true;
+  document.getElementById('btn-step').disabled = true;
+  document.getElementById('btn-all').disabled = true;
+  var d = document.getElementById('sim-done');
+  d.textContent = 'Koniec! Polecenie wykonało się ' + sim.cnt + ' razy. ' +
+    'Wzór: ' + sim.ext + ' × ' + sim.int + ' = ' + sim.cnt;
+  d.classList.add('show');
+}
+
+function simReset() {
+  sim.done = true;
+  document.getElementById('sim-tbody').innerHTML = '';
+  document.getElementById('sim-table-wrap').style.display = 'none';
+  document.getElementById('sim-info').textContent = 'Ustaw liczby i kliknij Start.';
+  document.getElementById('s-ei').textContent = '—';
+  document.getElementById('s-ii').textContent = '—';
+  document.getElementById('s-cnt').textContent = '0';
+  document.getElementById('sim-done').classList.remove('show');
+}
+
+simInit();
+
+/* ===== PANEL 2: WYPEŁNIJ TABELĘ ===== */
+var fillData = { ext: 0, int: 0 };
+
+function fillNew() {
+  var ext = Math.floor(Math.random() * 4) + 2;
+  var int = Math.floor(Math.random() * 4) + 2;
+  fillData = { ext: ext, int: int };
+  document.getElementById('fill-code').innerHTML =
+    '<span class="hl-ext">powtórz ' + ext + ' razy:</span><span class="code-comment">← zewnętrzna</span><br>' +
+    '&nbsp;&nbsp;<span class="hl-int">powtórz ' + int + ' razy:</span><span class="code-comment">← wewnętrzna</span><br>' +
+    '&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl-body">zmień licznik o 1</span>';
+  var tbody = document.getElementById('fill-tbody');
+  tbody.innerHTML = '';
+  for (var i = 1; i <= ext; i++) {
+    for (var j = 1; j <= int; j++) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td><input type="number" class="fill-inp" min="1" max="20" placeholder="?" ' +
+        'data-cor="' + i + '" data-type="ext" aria-label="Obrót zewnętrzny wiersz ' + ((i-1)*int+j) + '"></td>' +
+        '<td><input type="number" class="fill-inp" min="1" max="20" placeholder="?" ' +
+        'data-cor="' + j + '" data-type="int" aria-label="Obrót wewnętrzny wiersz ' + ((i-1)*int+j) + '"></td>';
+      tbody.appendChild(tr);
+    }
+  }
+  var msg = document.getElementById('fill-msg');
+  msg.classList.remove('show', 'msg-ok', 'msg-err');
+  document.getElementById('fill-score').textContent = '';
+}
+
+function fillCheck() {
+  var inputs = document.querySelectorAll('#fill-tbody .fill-inp');
+  var ok = 0, total = inputs.length;
+  inputs.forEach(function(inp) {
+    var cor = parseInt(inp.getAttribute('data-cor'));
+    var val = parseInt(inp.value);
+    inp.classList.remove('ok', 'err');
+    if (val === cor) { inp.classList.add('ok'); ok++; }
+    else { inp.classList.add('err'); }
+  });
+  var msg = document.getElementById('fill-msg');
+  var pct = Math.round(ok / total * 100);
+  document.getElementById('fill-score').textContent = ok + '/' + total + ' poprawnych (' + pct + '%)';
+  msg.classList.remove('msg-ok', 'msg-err');
+  if (ok === total) {
+    msg.className = 'msg msg-ok show';
+    msg.textContent = 'Brawo! Wszystkie ' + total + ' komórek poprawnie. Wzór: ' +
+      fillData.ext + ' × ' + fillData.int + ' = ' + (fillData.ext * fillData.int) + ' wykonań.';
+  } else {
+    msg.className = 'msg msg-err show';
+    msg.textContent = (total - ok) + ' błędów. Błędne komórki zaznaczone na czerwono — popraw i spróbuj ponownie.';
+  }
+}
+
+fillNew();
+
+/* ===== PANEL 3: ZGADNIJ WYNIK ===== */
+var gQuestions = [], gIdx = 0, gStreak = 0, gCorrect = 0;
+
+function buildQuestions() {
+  var pairs = [[2,3],[3,4],[5,2],[4,4],[1,6],[3,3],[2,5],[6,1],[4,3],[5,5],[2,2],[3,6]];
+  var shuffled = pairs.slice().sort(function() { return Math.random() - 0.5; });
+  return shuffled.slice(0, 6);
+}
+
+function guessStart() {
+  gQuestions = buildQuestions();
+  gIdx = 0; gStreak = 0; gCorrect = 0;
+  document.getElementById('g-done').style.display = 'none';
+  guessRender();
+}
+
+function guessRender() {
+  var pair = gQuestions[gIdx];
+  var ext = pair[0], int = pair[1];
+  document.getElementById('g-progress').textContent = 'Pytanie ' + (gIdx + 1) + ' z ' + gQuestions.length;
+  document.getElementById('g-code').innerHTML =
+    '<span class="hl-ext">powtórz ' + ext + ' razy:</span><span class="code-comment">← zewnętrzna</span><br>' +
+    '&nbsp;&nbsp;<span class="hl-int">powtórz ' + int + ' razy:</span><span class="code-comment">← wewnętrzna</span><br>' +
+    '&nbsp;&nbsp;&nbsp;&nbsp;<span class="hl-body">zmień licznik o 1</span>';
+  var inp = document.getElementById('g-input');
+  inp.value = '';
+  inp.disabled = false;
+  inp.focus();
+  var gMsg = document.getElementById('g-msg');
+  gMsg.classList.remove('show', 'msg-ok', 'msg-err', 'msg-info');
+  document.getElementById('g-expl').style.display = 'none';
+  document.getElementById('g-done').style.display = 'none';
+}
+
+function guessCheck() {
+  var pair = gQuestions[gIdx];
+  var ext = pair[0], int = pair[1];
+  var ans = parseInt(document.getElementById('g-input').value);
+  if (isNaN(ans)) return;
+  var cor = ext * int;
+  var gMsg = document.getElementById('g-msg');
+  gMsg.classList.remove('msg-ok', 'msg-err', 'msg-info');
+  document.getElementById('g-input').disabled = true;
+  if (ans === cor) {
+    gMsg.className = 'msg msg-ok show';
+    gMsg.textContent = 'Dobrze!';
+    gStreak++; gCorrect++;
+  } else {
+    gMsg.className = 'msg msg-err show';
+    gMsg.textContent = 'Nie tym razem. Twoja odpowiedź: ' + ans + '.';
+    gStreak = 0;
+  }
+  document.getElementById('g-result').textContent = ext + ' × ' + int + ' = ' + cor;
+  document.getElementById('g-expl-text').textContent =
+    'Pętla zewnętrzna wykonuje ' + ext + ' obrotów. Przy każdym obrocie pętla wewnętrzna ' +
+    'przebiega swój cykl od nowa — ' + int + ' razy. Łącznie: ' +
+    ext + ' × ' + int + ' = ' + cor + ' wykonań.';
+  var streakTxt = gStreak > 1 ? ' Seria: ' + gStreak + ' z rzędu!' : '';
+  document.getElementById('g-streak').textContent = gCorrect + '/' + (gIdx + 1) + ' poprawnie.' + streakTxt;
+  document.getElementById('g-expl').style.display = 'block';
+}
+
+function guessNext() {
+  gIdx++;
+  if (gIdx >= gQuestions.length) {
+    document.getElementById('g-expl').style.display = 'none';
+    document.getElementById('g-msg').classList.remove('show');
+    document.getElementById('g-code').innerHTML = '';
+    document.getElementById('g-progress').textContent = '';
+    var pct = Math.round(gCorrect / gQuestions.length * 100);
+    var kom = '';
+    if (pct === 100) kom = 'Wynik idealny! Mnożenie w pętlach masz opanowane perfekcyjnie.';
+    else if (pct >= 67) kom = 'Bardzo dobrze! Wróć do symulatora i prześledzij trudniejsze przypadki krok po kroku.';
+    else kom = 'Ćwicz dalej! Wróć do trybu Symulator — obserwuj tabelę śledzenia i szukaj wzorca.';
+    document.getElementById('g-final').textContent = 'Wynik: ' + gCorrect + '/' + gQuestions.length + ' (' + pct + '%). ' + kom;
+    document.getElementById('g-done').style.display = 'block';
+  } else {
+    guessRender();
+  }
+}
+
+guessStart();
+</script>
+</body>
+</html>

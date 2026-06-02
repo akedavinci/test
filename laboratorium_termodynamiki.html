@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Termodynamika - Laboratorium Interaktywne</title>
+    <!-- Tailwind CSS do stylizacji -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome dla ikon -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* Płynne animacje */
+        .transition-all { transition: all 0.3s ease-in-out; }
+        
+        /* Wykres dla zmian stanu skupienia */
+        .graph-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+            border-left: 2px solid #94a3b8;
+            border-bottom: 2px solid #94a3b8;
+            margin-top: 20px;
+        }
+        .graph-point {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background-color: #3b82f6;
+            border-radius: 50%;
+            transform: translate(-50%, 50%);
+            transition: all 0.2s linear;
+        }
+        .graph-line {
+            position: absolute;
+            height: 2px;
+            background-color: #60a5fa;
+            transform-origin: left center;
+            transition: all 0.2s linear;
+        }
+
+        /* Ukrywanie i pokazywanie modułów */
+        .module { display: none; }
+        .module.active { display: block; animation: fadeIn 0.5s ease-in-out; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Woda i lód - symulacja 1 */
+        .beaker {
+            width: 100px;
+            height: 120px;
+            border: 3px solid #cbd5e1;
+            border-top: none;
+            border-radius: 0 0 10px 10px;
+            position: relative;
+            overflow: hidden;
+            margin: 0 auto;
+        }
+        .water-level {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(59, 130, 246, 0.5);
+            transition: height 0.5s, background-color 1s;
+        }
+        .ice-cube {
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 40px;
+            height: 40px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid #93c5fd;
+            border-radius: 4px;
+            transition: opacity 1s, transform 1s;
+        }
+        .steam {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            width: 10px;
+            height: 10px;
+            background: #e2e8f0;
+            border-radius: 50%;
+            filter: blur(4px);
+            opacity: 0;
+            animation: rise 2s infinite ease-in;
+        }
+        @keyframes rise {
+            0% { transform: translate(-50%, 0) scale(1); opacity: 0.8; }
+            100% { transform: translate(-50%, -50px) scale(3); opacity: 0; }
+        }
+
+        /* Moduł przewodnictwa - łyżki */
+        .spoon-handle {
+            width: 24px;
+            height: 150px;
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid #cbd5e1;
+            background-color: #f1f5f9;
+        }
+        .spoon-heat {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 0%;
+            background: linear-gradient(to top, #ef4444, #f87171);
+            transition: height 0.2s linear;
+        }
+
+        /* Moduł parowania - krople */
+        .drop-container {
+            width: 100px;
+            height: 100px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            background-color: #f8fafc;
+            border: 1px dashed #cbd5e1;
+        }
+        .liquid-drop {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            transition: transform 0.2s linear;
+        }
+        .drop-water { background-color: rgba(59, 130, 246, 0.6); box-shadow: inset -5px -5px 15px rgba(0,0,0,0.1); }
+        .drop-alcohol { background-color: rgba(168, 85, 247, 0.5); box-shadow: inset -5px -5px 15px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen">
+
+    <!-- Nagłówek -->
+    <header class="bg-white shadow-sm border-b border-slate-200 sticky top-0 z-10">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <h1 class="text-2xl font-bold text-blue-600 flex items-center gap-2">
+                <i class="fa-solid fa-fire-flame-curved"></i> Laboratorium Termodynamiki
+            </h1>
+            <p class="text-sm text-slate-500 font-medium bg-slate-100 px-3 py-1 rounded-full">Na podstawie podręcznika</p>
+        </div>
+    </header>
+
+    <!-- Nawigacja -->
+    <nav class="max-w-6xl mx-auto px-4 py-6">
+        <div class="flex flex-wrap gap-2 justify-center">
+            <button onclick="showModule('scales')" class="nav-btn bg-blue-100 text-blue-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 hover:bg-blue-200" id="btn-scales">
+                <i class="fa-solid fa-temperature-half"></i> 1. Skale temperatur
+            </button>
+            <button onclick="showModule('states')" class="nav-btn bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 hover:bg-slate-200" id="btn-states">
+                <i class="fa-solid fa-chart-line"></i> 2. Zmiany stanu (Wykres)
+            </button>
+            <button onclick="showModule('transfer')" class="nav-btn bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 hover:bg-slate-200" id="btn-transfer">
+                <i class="fa-solid fa-arrows-turn-to-dots"></i> 3. Przekazywanie ciepła
+            </button>
+            <button onclick="showModule('conduction')" class="nav-btn bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 hover:bg-slate-200" id="btn-conduction">
+                <i class="fa-solid fa-spoon"></i> 4. Przewodnictwo
+            </button>
+            <button onclick="showModule('evaporation')" class="nav-btn bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 hover:bg-slate-200" id="btn-evaporation">
+                <i class="fa-solid fa-droplet"></i> 5. Parowanie
+            </button>
+            <button onclick="showModule('quiz')" class="nav-btn bg-slate-100 text-slate-700 px-4 py-2 rounded-lg font-medium transition-colors flex items-center gap-2 hover:bg-slate-200" id="btn-quiz">
+                <i class="fa-solid fa-clipboard-check"></i> 6. Quiz sprawdzający
+            </button>
+        </div>
+    </nav>
+
+    <!-- Główna zawartość -->
+    <main class="max-w-6xl mx-auto px-4 pb-12">
+
+        <!-- MODUŁ 1: Skale temperatur -->
+        <section id="module-scales" class="module active bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b pb-2 border-slate-100">Przeliczanie stopni Celsjusza na Kelwiny</h2>
+            
+            <div class="bg-amber-50 border-l-4 border-amber-400 p-4 rounded-r-lg mb-8 text-amber-900 text-sm">
+                <p><strong>To najważniejsze:</strong> Aby przeliczyć stopnie Celsjusza na kelwiny, należy do liczby stopni Celsjusza dodać 273. Jednostką temperatury w układzie SI jest kelwin (1 K). Różnica temperatur 1 K (w skali Kelvina) jest równa różnicy temperatur 1°C (w skali Celsjusza).</p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-12 items-center">
+                <!-- Kontrolki -->
+                <div class="space-y-8">
+                    <div>
+                        <label for="celsius-slider" class="block text-lg font-medium text-slate-700 mb-2">
+                            Temperatura w skali Celsjusza (°C)
+                        </label>
+                        <input type="range" id="celsius-slider" min="-273" max="200" value="20" class="w-full h-3 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-500">
+                        <div class="flex justify-between text-xs font-medium text-slate-400 mt-2">
+                            <span>-273°C<br>(Zero bezwzgl.)</span>
+                            <span>0°C<br>(Topnienie lodu)</span>
+                            <span>100°C<br>(Wrzenie wody)</span>
+                            <span>200°C</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 p-6 rounded-xl text-center border border-slate-200 shadow-inner">
+                        <div class="text-4xl font-bold text-slate-800 mb-2">
+                            <span id="cDisplay">20</span><span class="text-2xl text-slate-500">°C</span>
+                            <span class="text-2xl text-slate-400 mx-3">=</span>
+                            <span id="kDisplay" class="text-blue-600">293</span><span class="text-2xl text-slate-500">K</span>
+                        </div>
+                        <p class="text-sm text-slate-500 font-mono mt-3 bg-white py-2 px-4 rounded-lg inline-block border border-slate-100 shadow-sm" id="formulaDisplay">
+                            Wzór: 20 + 273 = 293 K
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Wizualizacja na termometrach -->
+                <div class="flex justify-center gap-16 h-64">
+                    <div class="flex flex-col items-center">
+                        <span class="font-bold text-lg mb-2 text-slate-700">°C</span>
+                        <div class="relative w-10 h-48 bg-slate-100 rounded-t-full border-2 border-b-0 border-slate-300 overflow-hidden flex flex-col justify-end">
+                            <div id="thermoC" class="w-full transition-all" style="height: 60%; background-color: #10b981;"></div>
+                        </div>
+                        <div class="w-14 h-14 rounded-full border-2 border-slate-300 mt-[-10px] z-10 transition-all" id="bulbC" style="background-color: #10b981;"></div>
+                    </div>
+                    <div class="flex flex-col items-center">
+                        <span class="font-bold text-lg mb-2 text-blue-700">K</span>
+                        <div class="relative w-10 h-48 bg-slate-100 rounded-t-full border-2 border-b-0 border-slate-300 overflow-hidden flex flex-col justify-end">
+                            <div id="thermoK" class="w-full transition-all" style="height: 60%; background-color: #10b981;"></div>
+                        </div>
+                        <div class="w-14 h-14 rounded-full border-2 border-slate-300 mt-[-10px] z-10 transition-all" id="bulbK" style="background-color: #10b981;"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODUŁ 2: Zmiany stanu skupienia -->
+        <section id="module-states" class="module bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b pb-2 border-slate-100">Krzywa ogrzewania (Zmiany stanu skupienia)</h2>
+            
+            <div class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-r-lg mb-8 text-blue-900 text-sm">
+                <p><strong>Zauważ:</strong> Podczas procesu topnienia lodu oraz wrzenia wody, mimo ciągłego dostarczania ciepła, <strong>temperatura substancji nie rośnie</strong>. Energia zużywana jest na zrywanie wiązań między cząsteczkami (zmianę stanu skupienia).</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-8">
+                <!-- Narzędzia eksperymentu -->
+                <div class="md:col-span-1 bg-slate-50 p-6 rounded-xl border border-slate-200 flex flex-col items-center justify-center shadow-inner">
+                    
+                    <div class="beaker mb-6 bg-white">
+                        <div id="waterSim" class="water-level" style="height: 40px; background-color: rgba(59, 130, 246, 0.2);"></div>
+                        <div id="iceSim" class="ice-cube"></div>
+                        <div id="steamSim1" class="steam hidden" style="left: 30%;"></div>
+                        <div id="steamSim2" class="steam hidden" style="left: 70%; animation-delay: 0.5s;"></div>
+                    </div>
+
+                    <div class="text-center mb-6">
+                        <div class="text-3xl font-bold text-slate-700" id="simTempDisplay">-20<span class="text-xl">°C</span></div>
+                        <div class="text-sm font-bold text-blue-600 mt-1 uppercase tracking-wide bg-blue-100 px-3 py-1 rounded-full inline-block" id="simStateDisplay">Ciało stałe (Lód)</div>
+                    </div>
+
+                    <button id="heatBtn" class="w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-fire"></i> Ogrzewaj palnikiem
+                    </button>
+                    <button id="resetSimBtn" class="w-full mt-3 bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 font-bold py-2 px-4 rounded-lg transition-colors text-sm">
+                        <i class="fa-solid fa-rotate-left"></i> Od nowa
+                    </button>
+                </div>
+
+                <!-- Wykres -->
+                <div class="md:col-span-2">
+                    <h3 class="font-medium text-center text-slate-600 mb-2">Wykres zależności temperatury od czasu ogrzewania</h3>
+                    <div class="relative w-full h-full min-h-[300px]">
+                        <div class="absolute left-0 top-0 h-full flex flex-col justify-between text-xs font-bold text-slate-400 pr-2 pb-8 items-end" style="width: 40px;">
+                            <span>150°C</span>
+                            <span class="text-red-400">100°C</span>
+                            <span>50°C</span>
+                            <span class="text-blue-400">0°C</span>
+                            <span>-50°C</span>
+                        </div>
+                        
+                        <div class="graph-container ml-10 bg-slate-50" id="graphArea">
+                            <!-- Linie pomocnicze topnienia i wrzenia -->
+                            <div class="absolute w-full border-t border-dashed border-red-200" style="bottom: 75%;"></div> 
+                            <div class="absolute w-full border-t border-dashed border-blue-200" style="bottom: 25%;"></div> 
+                        </div>
+                        
+                        <div class="absolute bottom-0 left-10 w-full text-center text-xs font-medium text-slate-500 mt-2">
+                            Czas ogrzewania (Ilość dostarczonego ciepła) &rarr;
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODUŁ 3: Przekazywanie ciepła -->
+        <section id="module-transfer" class="module bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b pb-2 border-slate-100">Sposoby przekazywania ciepła</h2>
+            
+            <div class="grid md:grid-cols-3 gap-4 mb-8">
+                <div class="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
+                    <h3 class="font-bold text-indigo-800 mb-1">Przewodnictwo</h3>
+                    <p class="text-sm text-indigo-900">Bezpośredni kontakt ciał. Ciepło przepływa od cząsteczki do cząsteczki. Najlepsze w metalach.</p>
+                </div>
+                <div class="bg-teal-50 p-4 rounded-lg border border-teal-100">
+                    <h3 class="font-bold text-teal-800 mb-1">Konwekcja</h3>
+                    <p class="text-sm text-teal-900">Unoszenie się ogrzanego płynu (cieczy lub gazu) do góry i opadanie chłodniejszego.</p>
+                </div>
+                <div class="bg-orange-50 p-4 rounded-lg border border-orange-100">
+                    <h3 class="font-bold text-orange-800 mb-1">Promieniowanie</h3>
+                    <p class="text-sm text-orange-900">Przekazywanie na odległość falą elektromagnetyczną. Działa nawet w próżni (np. Słońce).</p>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-6 rounded-xl border border-slate-200 text-center" id="transfer-quiz-container">
+                <div class="text-sm font-medium text-slate-500 mb-2">Rozpoznaj zjawisko <span id="transfer-quiz-progress">1/5</span></div>
+                <h3 class="text-xl font-medium text-slate-800 mb-6 min-h-[60px] flex items-center justify-center" id="transfer-quiz-question">
+                    ...
+                </h3>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl mx-auto">
+                    <button onclick="checkTransferAns('przewodnictwo')" class="transfer-btn bg-white border-2 border-slate-200 hover:border-indigo-400 hover:bg-indigo-50 text-slate-700 font-medium py-3 px-4 rounded-xl transition-all">
+                        Przewodnictwo
+                    </button>
+                    <button onclick="checkTransferAns('konwekcja')" class="transfer-btn bg-white border-2 border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-slate-700 font-medium py-3 px-4 rounded-xl transition-all">
+                        Konwekcja
+                    </button>
+                    <button onclick="checkTransferAns('promieniowanie')" class="transfer-btn bg-white border-2 border-slate-200 hover:border-orange-400 hover:bg-orange-50 text-slate-700 font-medium py-3 px-4 rounded-xl transition-all">
+                        Promieniowanie
+                    </button>
+                </div>
+
+                <div id="transfer-quiz-feedback" class="mt-6 text-lg font-bold min-h-[30px] opacity-0 transition-opacity"></div>
+                
+                <button id="next-transfer-btn" onclick="nextTransferQ()" class="mt-4 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg font-medium hidden mx-auto transition-colors">
+                    Następne zjawisko <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+            </div>
+        </section>
+
+        <!-- MODUŁ 4: Przewodniki i izolatory -->
+        <section id="module-conduction" class="module bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b pb-2 border-slate-100">Przewodnictwo cieplne</h2>
+            
+            <div class="bg-teal-50 border-l-4 border-teal-400 p-4 rounded-r-lg mb-8 text-teal-900 text-sm">
+                <p><strong>Cel:</strong> Poznanie przewodników i izolatorów ciepła. Do garnka z gorącą wodą (wrzątkiem) włożono łyżkę metalową, drewnianą oraz plastikową. Która nagrzeje się najszybciej?</p>
+            </div>
+
+            <div class="max-w-3xl mx-auto">
+                <div class="flex justify-center gap-8 sm:gap-16 items-end h-64 mb-8 border-b-4 border-blue-200 pb-2 relative">
+                    <!-- Garnek z wrzątkiem z tyłu -->
+                    <div class="absolute bottom-0 left-1/2 transform -translate-x-1/2 w-full max-w-lg h-24 bg-gradient-to-b from-blue-100 to-blue-300 rounded-lg opacity-40 -z-10 flex items-center justify-center text-blue-800 font-bold tracking-widest">
+                        WRZĄTEK (100°C)
+                    </div>
+
+                    <!-- Łyżka Metalowa -->
+                    <div class="flex flex-col items-center">
+                        <span class="mb-3 font-semibold text-slate-700">Metalowa</span>
+                        <div class="spoon-handle border-slate-400 bg-slate-300">
+                            <div id="heatMetal" class="spoon-heat"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Łyżka Plastikowa -->
+                    <div class="flex flex-col items-center">
+                        <span class="mb-3 font-semibold text-slate-700">Plastikowa</span>
+                        <div class="spoon-handle border-green-300 bg-green-100">
+                            <div id="heatPlastic" class="spoon-heat"></div>
+                        </div>
+                    </div>
+
+                    <!-- Łyżka Drewniana -->
+                    <div class="flex flex-col items-center">
+                        <span class="mb-3 font-semibold text-slate-700">Drewniana</span>
+                        <div class="spoon-handle border-amber-800 bg-amber-200">
+                            <div id="heatWood" class="spoon-heat"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="text-center space-y-4">
+                    <button id="startConductionBtn" onclick="runConductionExp()" class="bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-transform transform hover:scale-105">
+                        <i class="fa-solid fa-temperature-arrow-up"></i> Zanurz we wrzątku i obserwuj
+                    </button>
+                    <p id="conductionResult" class="text-slate-600 font-medium opacity-0 transition-opacity min-h-[48px] bg-slate-100 p-3 rounded-lg"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODUŁ 5: Parowanie -->
+        <section id="module-evaporation" class="module bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b pb-2 border-slate-100">Szybkość parowania</h2>
+            
+            <div class="bg-violet-50 border-l-4 border-violet-400 p-4 rounded-r-lg mb-8 text-violet-900 text-sm">
+                <p><strong>Cel:</strong> Sprawdzenie od czego zależy szybkość parowania. Nanieś kroplę wody i kroplę denaturatu (alkoholu) na szkiełko. Zaobserwuj, która ciecz wyparuje szybciej w temperaturze pokojowej.</p>
+            </div>
+
+            <div class="flex flex-col sm:flex-row justify-center items-center gap-12 mb-10">
+                <!-- Kropla Wody -->
+                <div class="text-center">
+                    <h3 class="font-bold text-blue-600 mb-4">Kropla Wody</h3>
+                    <div class="drop-container shadow-inner">
+                        <div id="dropWater" class="liquid-drop drop-water"></div>
+                    </div>
+                </div>
+
+                <div class="text-3xl text-slate-300 font-bold hidden sm:block">VS</div>
+
+                <!-- Kropla Alkoholu -->
+                <div class="text-center">
+                    <h3 class="font-bold text-purple-600 mb-4">Kropla Denaturatu</h3>
+                    <div class="drop-container shadow-inner">
+                        <div id="dropAlcohol" class="liquid-drop drop-alcohol"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center space-y-4 max-w-2xl mx-auto">
+                <button id="startEvaporationBtn" onclick="runEvaporationExp()" class="bg-violet-500 hover:bg-violet-600 text-white font-bold py-3 px-8 rounded-full shadow-lg transition-transform transform hover:scale-105">
+                    <i class="fa-solid fa-stopwatch"></i> Rozpocznij czas pomiaru parowania
+                </button>
+                <div id="evaporationResult" class="text-slate-600 font-medium opacity-0 transition-opacity bg-slate-100 p-4 rounded-lg text-left">
+                    <p class="font-bold text-slate-800 mb-2">Wniosek z doświadczenia:</p>
+                    <ul class="list-disc pl-5 space-y-1 text-sm">
+                        <li>Szybciej wyparował denaturat - szybkość parowania zależy od <strong>rodzaju cieczy</strong>.</li>
+                        <li>Gdybyśmy rozsmarowali kroplę na większej powierzchni, wyparowałaby szybciej.</li>
+                        <li>Gdybyśmy włączyli wiatrak (ruch powietrza), proces zaszedłby błyskawicznie.</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- MODUŁ 5: Quiz -->
+        <section id="module-quiz" class="module bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8">
+            <h2 class="text-2xl font-semibold mb-4 border-b pb-2 border-slate-100">Sprawdź swoją wiedzę</h2>
+            
+            <div class="bg-slate-50 p-8 rounded-xl border border-slate-200 text-center max-w-3xl mx-auto" id="quizContainer">
+                <div class="text-sm font-bold text-slate-400 tracking-widest uppercase mb-4">Pytanie <span id="quizProgress">1/5</span></div>
+                <h3 class="text-xl font-medium text-slate-800 mb-8 min-h-[60px] flex items-center justify-center" id="quizQuestion">
+                    ...
+                </h3>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mx-auto" id="quizAnswers">
+                    <!-- Odpowiedzi generowane przez JS -->
+                </div>
+
+                <div id="quizFeedback" class="mt-8 text-lg font-bold min-h-[30px] opacity-0 transition-opacity"></div>
+                
+                <button id="nextQuizBtn" onclick="nextQuestion()" class="mt-6 bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-full font-bold hidden mx-auto transition-colors">
+                    Następne pytanie <i class="fa-solid fa-arrow-right ml-1"></i>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // === LOGIKA NAWIGACJI ===
+        function showModule(moduleId) {
+            document.querySelectorAll('.module').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(el => {
+                el.classList.remove('bg-blue-100', 'text-blue-700');
+                el.classList.add('bg-slate-100', 'text-slate-700');
+            });
+            
+            document.getElementById('module-' + moduleId).classList.add('active');
+            const activeBtn = document.getElementById('btn-' + moduleId);
+            activeBtn.classList.remove('bg-slate-100', 'text-slate-700');
+            activeBtn.classList.add('bg-blue-100', 'text-blue-700');
+        }
+
+        // === MODUŁ 1: SKALE TEMPERATUR ===
+        const slider = document.getElementById('celsius-slider');
+        const cDisp = document.getElementById('cDisplay');
+        const kDisp = document.getElementById('kDisplay');
+        const formDisp = document.getElementById('formulaDisplay');
+        const fillC = document.getElementById('thermoC');
+        const fillK = document.getElementById('thermoK');
+        const bulbC = document.getElementById('bulbC');
+        const bulbK = document.getElementById('bulbK');
+
+        function updateTemps() {
+            const cTemp = parseInt(slider.value);
+            const kTemp = cTemp + 273; 
+            
+            cDisp.textContent = cTemp;
+            kDisp.textContent = kTemp;
+            formDisp.textContent = `Wzór: ${cTemp} + 273 = ${kTemp} K`;
+
+            // Zakres dla słupka od -273 do 200 (razem 473 stopnie)
+            const perc = ((cTemp + 273) / 473) * 100;
+            fillC.style.height = `${perc}%`;
+            fillK.style.height = `${perc}%`;
+
+            let col = cTemp < 0 ? '#3b82f6' : (cTemp < 30 ? '#10b981' : (cTemp < 80 ? '#f59e0b' : '#ef4444'));
+            fillC.style.backgroundColor = col;
+            fillK.style.backgroundColor = col;
+            bulbC.style.backgroundColor = col;
+            bulbK.style.backgroundColor = col;
+        }
+        slider.addEventListener('input', updateTemps);
+        updateTemps();
+
+        // === MODUŁ 2: KRZYWA OGRZEWANIA ===
+        const graphArea = document.getElementById('graphArea');
+        const heatBtn = document.getElementById('heatBtn');
+        const rstBtn = document.getElementById('resetSimBtn');
+        const simTemp = document.getElementById('simTempDisplay');
+        const simState = document.getElementById('simStateDisplay');
+        const simIce = document.getElementById('iceSim');
+        const simWater = document.getElementById('waterSim');
+        const simSteams = document.querySelectorAll('.steam');
+        
+        let simInt, tData = 0, tempData = -20, phase = 0, pProg = 0, lx = 0, ly = 0;
+
+        function rstGraph() {
+            clearInterval(simInt);
+            graphArea.innerHTML = `
+                <div class="absolute w-full border-t border-dashed border-red-200" style="bottom: 75%;"></div>
+                <div class="absolute w-full border-t border-dashed border-blue-200" style="bottom: 25%;"></div>
+            `;
+            tData = 0; tempData = -20; phase = 0; pProg = 0; lx = 0; ly = getY(-20);
+            
+            simTemp.innerHTML = `-20<span class="text-xl">°C</span>`;
+            simState.textContent = "Ciało stałe (Lód)";
+            simIce.style.opacity = '1';
+            simIce.style.transform = 'translateX(-50%) scale(1)';
+            simWater.style.height = '40px';
+            simWater.style.backgroundColor = 'rgba(59, 130, 246, 0.2)';
+            simSteams.forEach(s => s.classList.add('hidden'));
+            
+            heatBtn.disabled = false;
+            heatBtn.className = "w-full bg-red-500 hover:bg-red-600 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors flex items-center justify-center gap-2";
+            heatBtn.innerHTML = '<i class="fa-solid fa-fire"></i> Ogrzewaj palnikiem';
+            addPt(tData, tempData);
+        }
+
+        function getY(temp) { return ((temp + 50) / 200) * 100; } // -50 do 150 st.
+
+        function addPt(t, tmp) {
+            const xp = (t / 200) * 100;
+            const yp = getY(tmp);
+            
+            const pt = document.createElement('div');
+            pt.className = 'graph-point';
+            pt.style.left = `${xp}%`; pt.style.bottom = `${yp}%`;
+            graphArea.appendChild(pt);
+
+            if (t > 0) {
+                const line = document.createElement('div');
+                line.className = 'graph-line';
+                const gw = graphArea.clientWidth, gh = graphArea.clientHeight;
+                const x1 = (lx / 100) * gw, y1 = gh - ((ly / 100) * gh);
+                const x2 = (xp / 100) * gw, y2 = gh - ((yp / 100) * gh);
+                
+                line.style.width = `${Math.sqrt(Math.pow(x2-x1, 2) + Math.pow(y2-y1, 2))}px`;
+                line.style.left = `${lx}%`; line.style.bottom = `${ly}%`;
+                line.style.transformOrigin = "0 50%";
+                line.style.transform = `rotate(${Math.atan2(y2-y1, x2-x1) * 180 / Math.PI}deg)`;
+                line.style.backgroundColor = (phase === 1 || phase === 3) ? '#f59e0b' : '#ef4444'; // Kolorowanie ciepła utajonego
+                graphArea.appendChild(line);
+            }
+            lx = xp; ly = yp;
+        }
+
+        function step() {
+            tData += 2;
+            if (phase === 0) { // Ogrzewanie lodu
+                tempData += 2;
+                if (tempData >= 0) { tempData = 0; phase = 1; simState.textContent = "Topnienie (Lód + Woda)"; }
+            } else if (phase === 1) { // Topnienie
+                pProg += 5;
+                simIce.style.opacity = 1 - (pProg/100);
+                simIce.style.transform = `translateX(-50%) scale(${1 - (pProg/200)})`;
+                simWater.style.height = `${40 + (pProg/100)*40}px`;
+                if (pProg >= 100) { phase = 2; pProg = 0; simState.textContent = "Ciecz (Woda)"; }
+            } else if (phase === 2) { // Ogrzewanie wody
+                tempData += 2;
+                simWater.style.backgroundColor = `rgba(${59 + (tempData/100)*160}, 80, 80, 0.6)`;
+                if (tempData >= 100) { tempData = 100; phase = 3; simState.textContent = "Wrzenie (Woda + Para)"; simSteams.forEach(s => s.classList.remove('hidden')); }
+            } else if (phase === 3) { // Wrzenie
+                pProg += 5;
+                simWater.style.height = `${80 - (pProg/100)*60}px`;
+                if (pProg >= 100) { phase = 4; simState.textContent = "Gaz (Para wodna)"; clearInterval(simInt); heatBtn.innerHTML = '<i class="fa-solid fa-check"></i> Wyparowało'; }
+            }
+
+            simTemp.innerHTML = `${Math.round(tempData)}<span class="text-xl">°C</span>`;
+            addPt(tData, tempData);
+            if(tData >= 200) clearInterval(simInt);
+        }
+
+        heatBtn.addEventListener('click', () => {
+            if (phase < 4 && !simInt) {
+                heatBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Ogrzewanie...';
+                heatBtn.className = "w-full bg-slate-400 text-white font-bold py-3 px-4 rounded-lg shadow-md transition-colors flex items-center justify-center gap-2";
+                simInt = setInterval(step, 150);
+            }
+        });
+        rstBtn.addEventListener('click', rstGraph);
+        setTimeout(rstGraph, 100);
+
+        // === MODUŁ 3: PRZEWODNICTWO CIEPLNE ===
+        let heatInt;
+        function runConductionExp() {
+            clearInterval(heatInt);
+            const btn = document.getElementById('startConductionBtn');
+            const hMet = document.getElementById('heatMetal');
+            const hPlas = document.getElementById('heatPlastic');
+            const hWood = document.getElementById('heatWood');
+            const res = document.getElementById('conductionResult');
+            
+            // Reset
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'cursor-not-allowed');
+            hMet.style.height = '0%'; hPlas.style.height = '0%'; hWood.style.height = '0%';
+            res.style.opacity = '0';
+            
+            let time = 0;
+            heatInt = setInterval(() => {
+                time++;
+                // Metal nagrzewa się szybko
+                if (time <= 100) hMet.style.height = `${time}%`;
+                // Plastik bardzo wolno
+                if (time <= 100) hPlas.style.height = `${time * 0.2}%`;
+                // Drewno ledwie co
+                if (time <= 100) hWood.style.height = `${time * 0.05}%`;
+                
+                if (time > 100) {
+                    clearInterval(heatInt);
+                    res.innerHTML = "<strong>Metal</strong> okazał się bardzo dobrym przewodnikiem ciepła. <strong>Drewno i plastik</strong> to izolatory ciepła, nagrzały się bardzo słabo.";
+                    res.style.opacity = '1';
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50', 'cursor-not-allowed');
+                    btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Powtórz doświadczenie';
+                }
+            }, 30);
+        }
+
+        // === MODUŁ 4: SZYBKOŚĆ PAROWANIA ===
+        let evapInt;
+        function runEvaporationExp() {
+            clearInterval(evapInt);
+            const btn = document.getElementById('startEvaporationBtn');
+            const wDrop = document.getElementById('dropWater');
+            const aDrop = document.getElementById('dropAlcohol');
+            const res = document.getElementById('evaporationResult');
+
+            btn.disabled = true;
+            btn.classList.add('opacity-50');
+            wDrop.style.transform = 'scale(1)';
+            aDrop.style.transform = 'scale(1)';
+            res.style.opacity = '0';
+
+            let step = 0;
+            evapInt = setInterval(() => {
+                step++;
+                // Woda paruje wolno (skala do zera)
+                let wScale = 1 - (step * 0.005);
+                // Alkohol paruje szybko
+                let aScale = 1 - (step * 0.02);
+                
+                if(wScale < 0) wScale = 0;
+                if(aScale < 0) aScale = 0;
+
+                wDrop.style.transform = `scale(${wScale})`;
+                aDrop.style.transform = `scale(${aScale})`;
+
+                // Alkohol znika szybciej (krok 50), Woda znika wolniej (krok 200)
+                if (step > 200) {
+                    clearInterval(evapInt);
+                    res.style.opacity = '1';
+                    btn.disabled = false;
+                    btn.classList.remove('opacity-50');
+                    btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Powtórz wyścig kropli';
+                }
+            }, 30);
+        }
+
+        // === MODUŁ 5: QUIZ ===
+        const qData = [
+            { q: "Który materiał jest najlepszym izolatorem ciepła z poniższych?", opts: ["Aluminium", "Żelazo", "Styropian", "Miedź"], a: "Styropian" },
+            { q: "W jakiej temperaturze woda (pod ciśnieniem atmosferycznym) zmienia się w lód?", opts: ["0 K", "100°C", "0°C", "273°C"], a: "0°C" },
+            { q: "Jak nazywa się proces zmiany stanu skupienia z cieczy na gaz zachodzący w całej objętości cieczy?", opts: ["Parowanie", "Wrzenie", "Topnienie", "Sublimacja"], a: "Wrzenie" },
+            { q: "Co dzieje się z temperaturą topniejącego lodu, gdy cały czas dostarczamy do niego ciepło?", opts: ["Rośnie proporcjonalnie", "Maleje", "Pozostaje stała (0°C)", "Skacze z 0°C do 100°C"], a: "Pozostaje stała (0°C)" },
+            { q: "Dzięki któremu zjawisku kaloryfer umieszczony nisko potrafi ogrzać całe pomieszczenie?", opts: ["Konwekcja", "Przewodnictwo", "Promieniowanie", "Topnienie"], a: "Konwekcja" }
+        ];
+
+        let currQ = 0;
+        const qTitle = document.getElementById('quizQuestion');
+        const qAnsDiv = document.getElementById('quizAnswers');
+        const qProg = document.getElementById('quizProgress');
+        const qFeed = document.getElementById('quizFeedback');
+        const qNxtBtn = document.getElementById('nextQuizBtn');
+
+        function loadQ() {
+            const data = qData[currQ];
+            qTitle.textContent = data.q;
+            qProg.textContent = `${currQ + 1}/${qData.length}`;
+            qFeed.style.opacity = '0';
+            qNxtBtn.classList.add('hidden');
+            qAnsDiv.innerHTML = '';
+            
+            data.opts.forEach(opt => {
+                const b = document.createElement('button');
+                b.className = "bg-white border-2 border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700 font-medium py-4 px-6 rounded-xl transition-all shadow-sm";
+                b.textContent = opt;
+                b.onclick = () => checkAns(b, opt, data.a);
+                qAnsDiv.appendChild(b);
+            });
+        }
+
+        function checkAns(btn, selected, correct) {
+            const btns = qAnsDiv.querySelectorAll('button');
+            btns.forEach(b => {
+                b.disabled = true;
+                if (b.textContent === correct) {
+                    b.className = "bg-emerald-50 border-2 border-emerald-500 text-emerald-800 font-bold py-4 px-6 rounded-xl transition-all shadow-sm";
+                } else if (b.textContent === selected && selected !== correct) {
+                    b.className = "bg-red-50 border-2 border-red-500 text-red-800 font-bold py-4 px-6 rounded-xl transition-all shadow-sm";
+                } else {
+                    b.classList.add('opacity-50');
+                }
+            });
+
+            qFeed.style.opacity = '1';
+            if (selected === correct) qFeed.innerHTML = '<span class="text-emerald-600"><i class="fa-solid fa-circle-check"></i> Świetnie! Poprawna odpowiedź.</span>';
+            else qFeed.innerHTML = `<span class="text-red-600"><i class="fa-solid fa-circle-xmark"></i> Błąd. Poprawna odpowiedź to: ${correct}</span>`;
+
+            qNxtBtn.classList.remove('hidden');
+            qNxtBtn.innerHTML = currQ < qData.length - 1 ? 'Następne pytanie <i class="fa-solid fa-arrow-right ml-1"></i>' : '<i class="fa-solid fa-rotate-right ml-1"></i> Rozwiąż ponownie';
+        }
+
+        function nextQuestion() {
+            currQ = currQ < qData.length - 1 ? currQ + 1 : 0;
+            loadQ();
+        }
+
+        loadQ();
+
+        // === MODUŁ: PRZEKAZYWANIE CIEPŁA (Zjawiska) ===
+        const tqData = [
+            { q: "Słońce ogrzewa Ziemię mimo ogromnej odległości i próżni w kosmosie.", a: "promieniowanie" },
+            { q: "Zostawiona w gorącej zupie metalowa łyżka po chwili parzy w dłonie.", a: "przewodnictwo" },
+            { q: "Woda gotuje się w garnku - ciepła woda unosi się, a chłodna opada na dno.", a: "konwekcja" },
+            { q: "Stojąc blisko ogniska czujesz gorąco na twarzy.", a: "promieniowanie" },
+            { q: "Kaloryfer ogrzewa powietrze, które unosi się pod sufit i krąży w pokoju.", a: "konwekcja" }
+        ];
+
+        let tqCurr = 0;
+        const tqQuestion = document.getElementById('transfer-quiz-question');
+        const tqProgress = document.getElementById('transfer-quiz-progress');
+        const tqFeedback = document.getElementById('transfer-quiz-feedback');
+        const tqNextBtn = document.getElementById('next-transfer-btn');
+        const tqBtns = document.querySelectorAll('.transfer-btn');
+
+        function loadTransferQ() {
+            tqQuestion.textContent = tqData[tqCurr].q;
+            tqProgress.textContent = `${tqCurr + 1}/${tqData.length}`;
+            tqFeedback.style.opacity = '0';
+            tqNextBtn.classList.add('hidden');
+            
+            tqBtns.forEach(btn => {
+                btn.disabled = false;
+                btn.className = "transfer-btn bg-white border-2 border-slate-200 hover:border-blue-400 hover:bg-blue-50 text-slate-700 font-medium py-3 px-4 rounded-xl transition-all";
+            });
+        }
+
+        function checkTransferAns(answer) {
+            const isCorrect = answer === tqData[tqCurr].a;
+            
+            tqBtns.forEach(btn => {
+                btn.disabled = true;
+                const btnType = btn.textContent.trim().toLowerCase();
+                
+                if (btnType === tqData[tqCurr].a) {
+                    btn.classList.add('border-emerald-500', 'bg-emerald-50', 'text-emerald-800');
+                    btn.classList.remove('border-slate-200', 'hover:border-blue-400');
+                } else if (btnType === answer && !isCorrect) {
+                    btn.classList.add('border-red-500', 'bg-red-50', 'text-red-800');
+                    btn.classList.remove('border-slate-200', 'hover:border-blue-400');
+                } else {
+                    btn.classList.add('opacity-50');
+                }
+            });
+
+            tqFeedback.style.opacity = '1';
+            if (isCorrect) {
+                tqFeedback.innerHTML = '<span class="text-emerald-600"><i class="fa-solid fa-circle-check"></i> Bardzo dobrze!</span>';
+            } else {
+                tqFeedback.innerHTML = '<span class="text-red-600"><i class="fa-solid fa-circle-xmark"></i> Niestety nie. Poprawna odpowiedź to ' + tqData[tqCurr].a + '.</span>';
+            }
+
+            tqNextBtn.classList.remove('hidden');
+            tqNextBtn.innerHTML = tqCurr < tqData.length - 1 ? 'Następne zjawisko <i class="fa-solid fa-arrow-right ml-1"></i>' : '<i class="fa-solid fa-rotate-right ml-1"></i> Rozwiąż ponownie';
+        }
+
+        function nextTransferQ() {
+            tqCurr = tqCurr < tqData.length - 1 ? tqCurr + 1 : 0;
+            loadTransferQ();
+        }
+
+        loadTransferQ();
+    </script>
+</body>
+</html>
